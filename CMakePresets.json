@@ -7,6 +7,7 @@
       "displayName": "Visual Studio (x64)",
       "description": "Uses the newest installed Visual Studio generator; it is multi-config, so Debug/Release are picked at build time.",
       "binaryDir": "${sourceDir}/build/msvc",
+      "architecture": { "value": "x64", "strategy": "set" },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     }
   ],

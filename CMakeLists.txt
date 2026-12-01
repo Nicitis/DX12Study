@@ -39,14 +39,27 @@ target_compile_features(Engine PUBLIC cxx_std_20)
 # EnginePch.h does `using namespace std;` before pulling in the Windows headers,
 # which makes `byte` ambiguous between std::byte and rpcndr.h's typedef.
 target_compile_definitions(Engine PUBLIC UNICODE _UNICODE _HAS_STD_BYTE=0)
-target_precompile_headers(Engine PRIVATE Engine/pch.h)
 target_include_directories(Engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine")
 target_link_libraries(Engine PUBLIC d3d12 dxgi dxguid d3dcompiler)
+
+# Third-party libraries live in Library/ at the repo root.  Use these paths
+# instead of $(SolutionDir) in the VS property pages: the solution is generated
+# under build/msvc, and the generated .vcxproj is overwritten on reconfigure.
+target_include_directories(Engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Library/Include")
+# Library/Lib also resolves EnginePch.h's `#pragma comment(lib, "DirectXTex/...")`,
+# whose paths are relative to the library search path.
+target_link_directories(Engine PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/Library/Lib"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Library/Lib/DirectXTex"
+)
+target_link_libraries(Engine PUBLIC
+    $<$<CONFIG:Debug>:DirectXTex_debug>
+    $<$<NOT:$<CONFIG:Debug>>:DirectXTex>
+)
 
 add_executable(Client WIN32 ${CLIENT_SOURCES} ${CLIENT_ASSETS})
 
 target_compile_features(Client PRIVATE cxx_std_20)
-target_precompile_headers(Client PRIVATE Client/pch.h)
 target_link_libraries(Client PRIVATE Engine)
 
 # Client/pch.h carries `#pragma comment(lib, "Engine.lib")`, so the linker also
@@ -78,6 +91,17 @@ endforeach()
 if(MSVC)
     target_compile_options(Engine PRIVATE /W3 /permissive- /MP)
     target_compile_options(Client PRIVATE /W3 /permissive- /MP)
+
+    # Precompiled headers, set up the same way as the VS property pages:
+    # every .cpp uses pch.h (/Yu) and pch.cpp creates it (/Yc).  There is no
+    # forced include, so each .cpp must start with #include "pch.h".
+    target_compile_options(Engine PRIVATE /Yupch.h)
+    target_compile_options(Client PRIVATE /Yupch.h)
+    set_source_files_properties(
+        "${CMAKE_CURRENT_SOURCE_DIR}/Engine/pch.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Client/pch.cpp"
+        PROPERTIES COMPILE_OPTIONS /Ycpch.h
+    )
 
     # F5 in a generated .sln should start Client, not ALL_BUILD.
     set_property(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PROPERTY VS_STARTUP_PROJECT Client)
