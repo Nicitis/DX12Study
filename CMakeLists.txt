@@ -43,6 +43,21 @@ target_precompile_headers(Engine PRIVATE Engine/pch.h)
 target_include_directories(Engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine")
 target_link_libraries(Engine PUBLIC d3d12 dxgi dxguid d3dcompiler)
 
+# Third-party libraries live in Library/ at the repo root.  Use these paths
+# instead of $(SolutionDir) in the VS property pages: the solution is generated
+# under build/msvc, and the generated .vcxproj is overwritten on reconfigure.
+target_include_directories(Engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Library/Include")
+# Library/Lib also resolves EnginePch.h's `#pragma comment(lib, "DirectXTex/...")`,
+# whose paths are relative to the library search path.
+target_link_directories(Engine PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/Library/Lib"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Library/Lib/DirectXTex"
+)
+target_link_libraries(Engine PUBLIC
+    $<$<CONFIG:Debug>:DirectXTex_debug>
+    $<$<NOT:$<CONFIG:Debug>>:DirectXTex>
+)
+
 add_executable(Client WIN32 ${CLIENT_SOURCES} ${CLIENT_ASSETS})
 
 target_compile_features(Client PRIVATE cxx_std_20)
